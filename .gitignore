@@ -4,3 +4,5 @@ ranker/.venv
 
 #big files
 testing_data/*
+.env.local
+__pycache__/
