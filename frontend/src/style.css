@@ -1,0 +1,377 @@
+/* Colours of painted Greek stonework: marble, Egyptian blue, ochre. */
+:root {
+  --marble: #e8edf1;
+  --stone: #c3ced8;
+  --ink: #14233b;
+  --muted: #4b5b72;
+  --blue: #1b4b9b;
+  --ochre: #f2b632;
+  --red: #a1232b;
+
+  color-scheme: light;
+  font: 400 1.0625rem/1.55 "Commissioner Variable", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--marble);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.4rem;
+  font-weight: 680;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--blue);
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+article:focus {
+  outline: none;
+}
+
+/* Frame */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  padding: 1rem clamp(1rem, 4vw, 2.5rem);
+  color: #fff;
+  background: var(--blue);
+}
+
+header :focus-visible {
+  outline-color: var(--ochre);
+}
+
+.wordmark {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--blue);
+  text-decoration: none;
+}
+
+header .wordmark {
+  color: #fff;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+nav a {
+  padding: 0.35rem 0;
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+nav a:hover {
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+nav a[aria-current] {
+  border-color: var(--ochre);
+}
+
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 4rem) 1rem 5rem;
+}
+
+.narrow {
+  max-width: 30rem;
+}
+
+.narrow,
+.empty {
+  display: grid;
+  gap: 1.75rem;
+  justify-items: start;
+}
+
+.narrow > form,
+.narrow > section,
+.narrow section form {
+  width: 100%;
+}
+
+.narrow section {
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--stone);
+}
+
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  color: var(--red);
+}
+
+/* Welcome */
+.welcome {
+  display: grid;
+  gap: 3rem;
+}
+
+.welcome h1 {
+  margin: 3rem 0 1.25rem;
+  font-size: clamp(2.75rem, 9vw, 4.5rem);
+}
+
+.lead {
+  max-width: 34ch;
+  font-size: 1.2rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+@media (min-width: 56rem) {
+  main:has(.welcome) {
+    max-width: 66rem;
+  }
+  .welcome {
+    grid-template-columns: 1fr 22rem;
+    gap: 6rem;
+  }
+  .panel {
+    margin-top: 5.5rem;
+  }
+}
+
+/* Colonnade */
+.colonnade {
+  margin: 2rem 0 4rem;
+}
+
+.columns {
+  display: flex;
+  height: 5.5rem;
+  padding: 0 0.5rem;
+  border: solid var(--ink);
+  border-width: 0.6rem 0 0.35rem;
+}
+
+/* The button is the whole bay; the shaft inside it is what gets painted. */
+.columns button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 4rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.columns button::before {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 100%;
+  margin: 0 auto;
+  background: linear-gradient(var(--ochre), var(--ochre)) bottom / 100% 0 no-repeat #fff;
+  border: solid var(--ink);
+  border-width: 0 1.5px;
+  transition: background-size 0.7s ease-out;
+}
+
+.columns button.played::before {
+  background-size: 100% 100%;
+}
+
+.columns button:hover::before {
+  background-color: var(--stone);
+}
+
+.colonnade p {
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
+/* Posts */
+article {
+  margin-top: 3.5rem;
+  scroll-margin-top: 1rem;
+}
+
+.player {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 0.75rem;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: 4px;
+}
+
+.player:has(video) {
+  place-content: stretch;
+}
+
+.player video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.player .status.error {
+  color: #ffc9c9;
+}
+
+.byline {
+  color: var(--muted);
+}
+
+.content {
+  max-width: 65ch;
+  margin-top: 0.5rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.feed footer {
+  margin-top: 5rem;
+  padding-top: 1.5rem;
+  border-top: 0.6rem solid var(--ink);
+}
+
+/* Controls */
+button,
+.button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.primary,
+.button {
+  color: #fff;
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.play {
+  background: var(--ochre);
+  border-color: var(--ochre);
+}
+
+.danger {
+  color: var(--red);
+}
+
+.quiet {
+  justify-self: start;
+  padding-inline: 0;
+  color: var(--blue);
+  text-decoration: underline;
+  border: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+article .actions {
+  margin-top: 1rem;
+}
+
+form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field > span {
+  font-weight: 600;
+}
+
+.field small {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+input,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1.5px solid #73839a;
+  border-radius: 4px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.status:empty {
+  display: none;
+}
+
+.status.error {
+  color: var(--red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
