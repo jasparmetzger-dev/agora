@@ -34,10 +34,12 @@ func CheckPasswordHash(password, hash string) bool {
 	return err == nil
 }
 
-func GenerateJWT(userId string, secret string) (string, error) {
+// GenerateJWT signs a token that is valid while the user's token_version stays the same.
+func GenerateJWT(userId string, version int32, secret string) (string, error) {
 	claims := jwt.MapClaims{
-		"userId": userId,
-		"exp":    jwt.NewNumericDate(time.Now().Add(24 * 7 * time.Hour)),
+		"userId":  userId,
+		"version": version,
+		"exp":     jwt.NewNumericDate(time.Now().Add(24 * 7 * time.Hour)),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(secret))

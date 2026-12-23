@@ -79,7 +79,9 @@ export class Api {
   }
 
   async changePassword(old_password: string, new_password: string): Promise<void> {
-    await this.request("PATCH", PASSWORD_PATH, { old_password, new_password });
+    // This signs out every session, so the server sends a new token for this one.
+    const { token } = await this.json<{ token: string }>("PATCH", PASSWORD_PATH, { old_password, new_password });
+    sessionStorage.setItem(TOKEN_KEY, token);
   }
 
   private async authenticate(path: string, body: object): Promise<void> {

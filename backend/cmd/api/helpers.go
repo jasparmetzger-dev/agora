@@ -75,7 +75,6 @@ func UserUpdateHelper(q *db.Queries, c *gin.Context, u db.User) (db.User, error)
 	params.ID = u.ID
 	params.Username = u.Username
 	params.Email = u.Email
-	params.PasswordHash = u.PasswordHash
 	return q.UpdateUserById(c, params)
 }
 

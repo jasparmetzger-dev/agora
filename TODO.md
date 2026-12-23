@@ -4,9 +4,8 @@ Work test-first: write a failing test, then fix. Run everything with `./scripts/
 
 ## Fixes
 
-- [ ] **F10 Change the database password** that was in `scripts/db_migrate.sh`, if it is used anywhere. It is gone from the script but still in the git history, like the old `frontend/.env.local`.
+- [ ] **F10 Change the database password** that was in `scripts/db_migrate.sh`, if it is used anywhere. It is gone from the script but still in the git history.
 - [ ] **F16 About 100 MB of test videos are in git.** Removing them from the history means rewriting it and force-pushing.
-- [ ] **F18 Changing the password does not sign out other devices.** Tokens stay valid for up to 7 days. Needs a token version on `users` and a database lookup in the middleware.
 
 ### Done
 
@@ -24,6 +23,7 @@ Work test-first: write a failing test, then fix. Run everything with `./scripts/
 - [x] F13 Scripts work from any checkout
 - [x] F14 Startup fails visibly if the database or port is unavailable
 - [x] F15 Login does not reveal which usernames exist
+- [x] F18 Changing the password signs out all other devices
 - [x] F17 Lists are never `null`; the text field is `content` everywhere
 
 ## To do

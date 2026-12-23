@@ -26,7 +26,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, created_at, updated_at)
 VALUES ($1, $2, $3, NOW(), NOW())
-RETURNING id, username, email, password_hash, created_at, updated_at
+RETURNING id, username, email, password_hash, created_at, updated_at, token_version
 `
 
 type CreateUserParams struct {
@@ -45,6 +45,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }
@@ -52,7 +53,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 const deleteUserById = `-- name: DeleteUserById :one
 DELETE FROM users
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, updated_at
+RETURNING id, username, email, password_hash, created_at, updated_at, token_version
 `
 
 func (q *Queries) DeleteUserById(ctx context.Context, id pgtype.UUID) (User, error) {
@@ -65,12 +66,26 @@ func (q *Queries) DeleteUserById(ctx context.Context, id pgtype.UUID) (User, err
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }
 
+const getTokenVersion = `-- name: GetTokenVersion :one
+SELECT token_version
+FROM users
+WHERE id = $1
+`
+
+func (q *Queries) GetTokenVersion(ctx context.Context, id pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, getTokenVersion, id)
+	var token_version int32
+	err := row.Scan(&token_version)
+	return token_version, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, password_hash, created_at, updated_at
+SELECT id, username, email, password_hash, created_at, updated_at, token_version
 FROM users
 WHERE email = $1
 `
@@ -85,12 +100,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-SELECT id, username, email, password_hash, created_at, updated_at
+SELECT id, username, email, password_hash, created_at, updated_at, token_version
 FROM users
 WHERE id = $1
 `
@@ -105,12 +121,13 @@ func (q *Queries) GetUserById(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, password_hash, created_at, updated_at
+SELECT id, username, email, password_hash, created_at, updated_at, token_version
 FROM users
 WHERE username = $1
 `
@@ -125,12 +142,13 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }
 
 const listNUsers = `-- name: ListNUsers :many
-SELECT id, username, email, password_hash, created_at, updated_at
+SELECT id, username, email, password_hash, created_at, updated_at, token_version
 FROM users
 ORDER BY created_at DESC
 LIMIT $1
@@ -152,6 +170,7 @@ func (q *Queries) ListNUsers(ctx context.Context, limit int32) ([]User, error) {
 			&i.PasswordHash,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TokenVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -164,7 +183,7 @@ func (q *Queries) ListNUsers(ctx context.Context, limit int32) ([]User, error) {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, email, password_hash, created_at, updated_at
+SELECT id, username, email, password_hash, created_at, updated_at, token_version
 FROM users
 ORDER BY created_at DESC
 `
@@ -185,6 +204,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.PasswordHash,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TokenVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -196,27 +216,21 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const updateUserById = `-- name: UpdateUserById :one
+const updatePasswordById = `-- name: UpdatePasswordById :one
 UPDATE users
-SET username = $2, email = $3, password_hash = $4, updated_at = NOW()
+SET password_hash = $2, token_version = token_version + 1, updated_at = NOW()
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, updated_at
+RETURNING id, username, email, password_hash, created_at, updated_at, token_version
 `
 
-type UpdateUserByIdParams struct {
+type UpdatePasswordByIdParams struct {
 	ID           pgtype.UUID
-	Username     string
-	Email        string
 	PasswordHash string
 }
 
-func (q *Queries) UpdateUserById(ctx context.Context, arg UpdateUserByIdParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUserById,
-		arg.ID,
-		arg.Username,
-		arg.Email,
-		arg.PasswordHash,
-	)
+// Raising the version makes every token issued before invalid.
+func (q *Queries) UpdatePasswordById(ctx context.Context, arg UpdatePasswordByIdParams) (User, error) {
+	row := q.db.QueryRow(ctx, updatePasswordById, arg.ID, arg.PasswordHash)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -225,6 +239,35 @@ func (q *Queries) UpdateUserById(ctx context.Context, arg UpdateUserByIdParams) 
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenVersion,
+	)
+	return i, err
+}
+
+const updateUserById = `-- name: UpdateUserById :one
+UPDATE users
+SET username = $2, email = $3, updated_at = NOW()
+WHERE id = $1
+RETURNING id, username, email, password_hash, created_at, updated_at, token_version
+`
+
+type UpdateUserByIdParams struct {
+	ID       pgtype.UUID
+	Username string
+	Email    string
+}
+
+func (q *Queries) UpdateUserById(ctx context.Context, arg UpdateUserByIdParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserById, arg.ID, arg.Username, arg.Email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TokenVersion,
 	)
 	return i, err
 }

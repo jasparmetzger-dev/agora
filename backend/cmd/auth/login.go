@@ -59,7 +59,7 @@ func login(username, password string, ctx context.Context, q *db.Queries) (strin
 	}
 
 	//generate token
-	token, err := GenerateJWT(user.ID.String(), conf.SECRET_KEY)
+	token, err := GenerateJWT(user.ID.String(), user.TokenVersion, conf.SECRET_KEY)
 	if err != nil {
 		return "", err
 	}

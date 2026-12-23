@@ -65,7 +65,7 @@ Send `username`, `email` or both; empty or missing fields stay unchanged. Return
 {"old_password": "...", "new_password": "..."}
 ```
 
-Returns `{"message": "...", "user": User}`, `401` if `old_password` is wrong, or `400` if the new one breaks the length limits. Existing tokens stay valid.
+Signs out every session, including this one. Returns `{"message": "...", "user": User, "token": "..."}` with a new token, `401` if `old_password` is wrong, or `400` if the new one breaks the length limits.
 
 ## Posts
 

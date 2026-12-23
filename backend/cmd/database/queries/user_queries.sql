@@ -22,9 +22,21 @@ WHERE username = $1;
 
 -- name: UpdateUserById :one
 UPDATE users
-SET username = $2, email = $3, password_hash = $4, updated_at = NOW()
+SET username = $2, email = $3, updated_at = NOW()
 WHERE id = $1
 RETURNING *;
+
+-- Raising the version makes every token issued before invalid.
+-- name: UpdatePasswordById :one
+UPDATE users
+SET password_hash = $2, token_version = token_version + 1, updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: GetTokenVersion :one
+SELECT token_version
+FROM users
+WHERE id = $1;
 
 -- name: DeleteUserById :one
 DELETE FROM users

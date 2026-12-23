@@ -322,10 +322,8 @@ func TestVideoFileIsRemoved(t *testing.T) {
 	require.Equal(t, 200, a.do("DELETE", "/posts/"+p.ID, token, nil).Code)
 	assert.Empty(t, uploads(t), "after deleting the post")
 
-	_, err := a.pool.Exec(context.Background(), "DELETE FROM users")
-	require.NoError(t, err)
-	w := a.upload(token, "orphan", "clip.mp4", mp4("x")) // insert fails: the author is gone
-	assert.Equal(t, 401, w.Code)
+	w := a.upload(token, "bad\x00title", "clip.mp4", mp4("x")) // Postgres rejects NUL in text
+	assert.Equal(t, 500, w.Code)
 	assert.Empty(t, uploads(t), "after a failed insert")
 }
 
@@ -425,4 +423,34 @@ func TestUnreachableDatabaseIsAnError(t *testing.T) {
 		pool.Close()
 	}
 	assert.Error(t, err)
+}
+
+func TestChangingPasswordSignsOutOtherDevices(t *testing.T) {
+	a := newApp(t)
+	phone, bob := a.register("ada"), a.register("bob")
+	w := a.do("POST", "/login", "", gin.H{"username": "ada", "password": password})
+	laptop := decode[struct{ Token string }](t, w).Token
+
+	assert.Equal(t, 401, a.do("PATCH", "/profile/changepassword", laptop,
+		gin.H{"old_password": "wrongpassword", "new_password": "newpassword123"}).Code)
+	assert.Equal(t, 200, a.do("GET", "/feed", phone, nil).Code, "a failed change signs nobody out")
+	assert.Equal(t, 200, a.do("PATCH", "/profile", laptop, gin.H{"username": "ada2"}).Code)
+	assert.Equal(t, 200, a.do("GET", "/feed", phone, nil).Code, "nor does editing the profile")
+
+	w = a.do("PATCH", "/profile/changepassword", laptop, gin.H{"old_password": password, "new_password": "newpassword123"})
+	require.Equal(t, 200, w.Code)
+	fresh := decode[struct{ Token string }](t, w).Token
+
+	assert.Equal(t, 401, a.do("GET", "/feed", phone, nil).Code, "other device")
+	assert.Equal(t, 401, a.do("GET", "/feed", laptop, nil).Code, "old token of this device")
+	assert.Equal(t, 200, a.do("GET", "/feed", fresh, nil).Code, "new token of this device")
+	assert.Equal(t, 200, a.do("GET", "/feed", bob, nil).Code, "other user")
+}
+
+func TestTokensOfDeletedUsersAreRejectedEverywhere(t *testing.T) {
+	a := newApp(t)
+	token := a.register("ada")
+	_, err := a.pool.Exec(context.Background(), "DELETE FROM users")
+	require.NoError(t, err)
+	assert.Equal(t, 401, a.do("GET", "/feed", token, nil).Code)
 }

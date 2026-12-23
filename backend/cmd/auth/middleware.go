@@ -1,15 +1,25 @@
 package auth
 
 import (
+	"context"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jasparmetzger-dev/agora/conf"
 )
 
-func AuthMiddleware() gin.HandlerFunc {
+// TokenVersions is the part of *database.Queries the middleware needs.
+type TokenVersions interface {
+	GetTokenVersion(ctx context.Context, id pgtype.UUID) (int32, error)
+}
+
+func AuthMiddleware(users TokenVersions) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		//validate header
 		authHeader := c.GetHeader("Authorization")
@@ -49,6 +59,26 @@ func AuthMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token claims"})
 			return
 		}
+		var id pgtype.UUID
+		if err := id.Scan(userId); err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token claims"})
+			return
+		}
+
+		//reject tokens from before the last password change, or of deleted users
+		current, err := users.GetTokenVersion(c, id)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			log.Printf("auth: %v", err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+			return
+		}
+		// Tokens issued before versions existed count as version 0, like existing users.
+		version, _ := claims["version"].(float64)
+		if err != nil || int32(version) != current {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
+			return
+		}
+
 		c.Set("UserId", userId)
 
 		c.Next()

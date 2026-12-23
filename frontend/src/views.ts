@@ -289,7 +289,7 @@ export const accountView: View = async ({ api, refresh }) => {
           onSubmit: async (data, node) => {
             await api.changePassword(String(data.get("old")), String(data.get("new")));
             node.reset();
-            return "Password changed.";
+            return "Password changed. Your other devices are signed out.";
           },
           explain: (error) =>
             error instanceof ApiError && error.status === 401

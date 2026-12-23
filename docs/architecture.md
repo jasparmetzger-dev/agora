@@ -29,11 +29,11 @@ python-algo (:8000)   runs alongside; nothing calls it yet
 
 ## Authentication
 
-Passwords are hashed with bcrypt. Login and registration return an HS256 JWT signed with `SECRET_STRING`, valid for 7 days, carrying the user ID. The middleware checks the token without a database lookup, and there is no revocation.
+Passwords are hashed with bcrypt. Login and registration return an HS256 JWT signed with `SECRET_STRING`, valid for 7 days, carrying the user ID and the user's `token_version`. The middleware compares that version with the database on every request. Changing the password raises it, which invalidates all older tokens; deleting the user does too.
 
 ## Data
 
-- `users`: unique username and email, password hash.
+- `users`: unique username and email, password hash, token version.
 - `posts`: belongs to a user and is deleted with them. `url` holds the video's path.
 
 Videos are stored on disk as `uploads/<post id>.mp4`, in the `uploads` volume under Compose. Only the path is in the database.

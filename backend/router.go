@@ -25,7 +25,7 @@ func newRouter(q *database.Queries) *gin.Engine {
 
 	//user routing
 	var authorized *gin.RouterGroup = r.Group("/")
-	authorized.Use(auth.AuthMiddleware())
+	authorized.Use(auth.AuthMiddleware(q))
 	{
 		authorized.GET("/profile", api.GetProfileHandler(q))
 		authorized.PATCH("/profile", api.UpdateProfileHandler(q))

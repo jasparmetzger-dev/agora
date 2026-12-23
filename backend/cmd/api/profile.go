@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jasparmetzger-dev/agora/cmd/auth"
 	db "github.com/jasparmetzger-dev/agora/cmd/database"
+	"github.com/jasparmetzger-dev/agora/conf"
 )
 
 // GET, "/profile"
@@ -91,12 +92,17 @@ func ChangePasswordHandler(q *db.Queries) gin.HandlerFunc {
 			serverError(c, err)
 			return
 		}
-		user.PasswordHash = hash
-		new_user, err := UserUpdateHelper(q, c, user)
+		new_user, err := q.UpdatePasswordById(c, db.UpdatePasswordByIdParams{ID: user.ID, PasswordHash: hash})
 		if err != nil {
 			serverError(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"user": newUserResponse(new_user), "message": "updated password successfully"})
+		//all older tokens are invalid now, so this device needs a new one
+		token, err := auth.GenerateJWT(new_user.ID.String(), new_user.TokenVersion, conf.SECRET_KEY)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		c.JSON(200, gin.H{"user": newUserResponse(new_user), "token": token, "message": "updated password successfully"})
 	}
 }

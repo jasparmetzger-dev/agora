@@ -53,7 +53,7 @@ func TestJWTLogic(t *testing.T) {
 	}
 
 	for _, d := range data {
-		token, err := GenerateJWT(d.userId, d.SECRET_KEY)
+		token, err := GenerateJWT(d.userId, 0, d.SECRET_KEY)
 		assert.NoError(t, err, d.Name)
 		assert.NotEmpty(t, token, d.Name)
 

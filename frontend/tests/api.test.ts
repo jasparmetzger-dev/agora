@@ -50,6 +50,17 @@ test("a wrong current password keeps the session", async () => {
   expect(api.signedIn).toBe(true);
 });
 
+test("changing the password switches to the new token", async () => {
+  await signIn();
+  vi.stubGlobal("fetch", respond(200, { token: "fresh" }));
+  await api.changePassword("password123", "newpassword123");
+
+  const fetch = respond(200, { posts: [] });
+  vi.stubGlobal("fetch", fetch);
+  await api.feed();
+  expect(fetch.mock.calls[0][1].headers).toMatchObject({ Authorization: "Bearer fresh" });
+});
+
 test("form data is sent without a JSON content type", async () => {
   const fetch = respond(200, {});
   vi.stubGlobal("fetch", fetch);

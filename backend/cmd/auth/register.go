@@ -51,5 +51,5 @@ func register(username, email, password string, c *gin.Context, q *db.Queries) (
 	if err != nil {
 		return "", err
 	}
-	return GenerateJWT(user.ID.String(), conf.SECRET_KEY)
+	return GenerateJWT(user.ID.String(), user.TokenVersion, conf.SECRET_KEY)
 }

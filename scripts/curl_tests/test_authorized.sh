@@ -29,9 +29,12 @@ curl -s -X PATCH "$BASE_URL/profile" \
   -d "{\"username\": \"$UPDATED_USERNAME\", \"email\": \"$UPDATED_EMAIL\"}" | jq
 
 echo "=== PATCH /profile/changepassword ==="
-curl -s -X PATCH "$BASE_URL/profile/changepassword" \
+RESPONSE=$(curl -s -X PATCH "$BASE_URL/profile/changepassword" \
   -H "$AUTH" -H "Content-Type: application/json" \
-  -d "{\"old_password\": \"$PASSWORD\", \"new_password\": \"newpassword123\"}" | jq
+  -d "{\"old_password\": \"$PASSWORD\", \"new_password\": \"newpassword123\"}")
+echo "$RESPONSE" | jq
+# Changing the password invalidates the old token.
+AUTH="Authorization: Bearer $(echo "$RESPONSE" | jq -r '.token')"
 
 echo "=== POST /posts ==="
 POST_RESPONSE=$(curl -s -X POST "$BASE_URL/posts" \
