@@ -32,15 +32,9 @@ You need Docker with Compose.
    docker compose up --build -d
    ```
 
-3. Apply the migrations. Compose does not do this. From the host, the database is on `localhost`, not `postgres`:
+   This also applies new database migrations.
 
-   ```sh
-   DATABASE_URL='postgresql://postgres:<password>@localhost:5432/agora?sslmode=disable'
-   docker run --rm --network host -v "$PWD/backend/cmd/database/migrations:/m" \
-     migrate/migrate -path=/m -database "$DATABASE_URL" up
-   ```
-
-4. Open http://localhost:3000. The API is on http://localhost:8080.
+3. Open http://localhost:3000. The API is on http://localhost:8080.
 
 Run the tests with `./scripts/test.sh`.
 

@@ -19,7 +19,6 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	var q *database.Queries = database.New(db)
 
-	log.Fatal(newRouter(q).Run(conf.BACKEND_PORT))
+	log.Fatal(newRouter(db).Run(conf.BACKEND_PORT))
 }

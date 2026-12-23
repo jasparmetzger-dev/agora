@@ -97,6 +97,32 @@ func (q *Queries) DeletePostById(ctx context.Context, arg DeletePostByIdParams) 
 	return i, err
 }
 
+const deletePostsByUserId = `-- name: DeletePostsByUserId :many
+DELETE FROM posts
+WHERE user_id = $1
+RETURNING url
+`
+
+func (q *Queries) DeletePostsByUserId(ctx context.Context, userID pgtype.UUID) ([]pgtype.Text, error) {
+	rows, err := q.db.Query(ctx, deletePostsByUserId, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Text
+	for rows.Next() {
+		var url pgtype.Text
+		if err := rows.Scan(&url); err != nil {
+			return nil, err
+		}
+		items = append(items, url)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPostById = `-- name: GetPostById :one
 SELECT id, url, user_id, title, content, created_at, updated_at
 FROM posts
@@ -324,6 +350,48 @@ func (q *Queries) ListPosts(ctx context.Context) ([]Post, error) {
 			&i.Content,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicPostsByUserId = `-- name: ListPublicPostsByUserId :many
+SELECT id, user_id, title, content, created_at
+FROM posts
+WHERE user_id = $1
+ORDER BY created_at DESC, id
+`
+
+type ListPublicPostsByUserIdRow struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Title     string
+	Content   string
+	CreatedAt pgtype.Timestamptz
+}
+
+// Leaves out the url, which is a server path.
+func (q *Queries) ListPublicPostsByUserId(ctx context.Context, userID pgtype.UUID) ([]ListPublicPostsByUserIdRow, error) {
+	rows, err := q.db.Query(ctx, listPublicPostsByUserId, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPublicPostsByUserIdRow
+	for rows.Next() {
+		var i ListPublicPostsByUserIdRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

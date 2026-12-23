@@ -70,6 +70,14 @@ test("form data is sent without a JSON content type", async () => {
   expect(fetch.mock.calls[0][1].headers).not.toHaveProperty("Content-Type");
 });
 
+test("video URLs go through the API prefix", async () => {
+  await signIn();
+  const fetch = respond(200, { url: "/posts/p1/video?expires=1&signature=ab" });
+  vi.stubGlobal("fetch", fetch);
+  expect(await api.videoUrl("p1")).toBe("/api/posts/p1/video?expires=1&signature=ab");
+  expect(fetch.mock.calls[0][0]).toBe("/api/posts/p1/video/url");
+});
+
 test("network failure gives a readable message", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
   await expect(api.feed()).rejects.toThrow("Can't reach Agora");

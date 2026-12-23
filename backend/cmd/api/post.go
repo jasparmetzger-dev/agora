@@ -1,29 +1,53 @@
 package api
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
+	"github.com/jasparmetzger-dev/agora/cmd/auth"
 	db "github.com/jasparmetzger-dev/agora/cmd/database"
 )
 
 // GET, "posts/:id", auth required
 func GetPostMetaDataHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		userId, ok := currentUserId(c)
+		if !ok {
+			return
+		}
 		post, ok := getPost(q, c)
 		if !ok {
 			return
 		}
-		c.JSON(200, gin.H{"post": post})
+		likes, err := q.GetLikes(c, db.GetLikesParams{PostID: post.ID, UserID: userId})
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		c.JSON(200, gin.H{"post": post, "likes": likes.Likes, "liked": likes.Liked})
 	}
 }
 
-// GET, "posts/:id/video", auth required
+// GET, "posts/:id/video/url", auth required
+func GetVideoURLHandler(q *db.Queries) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		post, ok := getPost(q, c)
+		if !ok {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(200, gin.H{"url": auth.SignedVideoURL(post.ID, time.Now().Add(auth.VideoURLLifetime))})
+	}
+}
 
+// GET, "posts/:id/video", auth or a signed URL required
 func GetVideoHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		post, ok := getPost(q, c)
 		if !ok {
 			return
 		}
+		c.Header("Cache-Control", "private")
 		c.File(post.Url.String)
 	}
 }

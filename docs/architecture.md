@@ -11,6 +11,7 @@ python-algo (:8000)   runs alongside; nothing calls it yet
 
 - **frontend**: static Vite build. nginx proxies `/api/*` to `go-api:8080/*`, so the browser sees one origin and the API needs no CORS setup. It also limits login attempts. It is the only service reachable from other machines.
 - **go-api**: all business logic and authentication.
+- **migrate**: applies new database migrations and exits. go-api waits for it.
 - **python-algo**: placeholder for feed ranking, built from `ranker/`. It serves `/` and `/health`.
 - **postgres**: PostgreSQL 16, data in the `postgres_data` volume.
 
@@ -31,10 +32,14 @@ python-algo (:8000)   runs alongside; nothing calls it yet
 
 Passwords are hashed with bcrypt. Login and registration return an HS256 JWT signed with `SECRET_STRING`, valid for 7 days, carrying the user ID and the user's `token_version`. The middleware compares that version with the database on every request. Changing the password raises it, which invalidates all older tokens; deleting the user does too.
 
+`<video src>` can't send a token, so videos can also be fetched with a signed URL: an HMAC-SHA256 over the post ID and an expiry time, using `SECRET_STRING`. It is checked without the database and opens nothing but that video. The API and nginx leave query strings out of their access logs to keep these signatures out.
+
 ## Data
 
 - `users`: unique username and email, password hash, token version.
 - `posts`: belongs to a user and is deleted with them. `url` holds the video's path.
+- `likes`: at most one per user and post. Deleted with either.
+- `comments`: belong to a post and a user, and are deleted with either.
 
 Videos are stored on disk as `uploads/<post id>.mp4`, in the `uploads` volume under Compose. Only the path is in the database.
 

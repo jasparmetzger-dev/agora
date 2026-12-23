@@ -38,6 +38,13 @@ SELECT token_version
 FROM users
 WHERE id = $1;
 
+-- Blocks new posts by the user until the transaction ends.
+-- name: LockUser :one
+SELECT id
+FROM users
+WHERE id = $1
+FOR UPDATE;
+
 -- name: DeleteUserById :one
 DELETE FROM users
 WHERE id = $1

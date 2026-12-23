@@ -82,9 +82,14 @@ func UserUpdateHelper(q *db.Queries, c *gin.Context, u db.User) (db.User, error)
 
 // postId answers the request itself if it returns false.
 func postId(c *gin.Context) (pgtype.UUID, bool) {
+	return pathId(c, "id", "post")
+}
+
+// pathId reads the UUID in a path parameter. It answers the request itself if it returns false.
+func pathId(c *gin.Context, param, kind string) (pgtype.UUID, bool) {
 	var id pgtype.UUID
-	if err := id.Scan(c.Param("id")); err != nil {
-		c.JSON(400, gin.H{"error": "invalid post id"})
+	if err := id.Scan(c.Param(param)); err != nil {
+		c.JSON(400, gin.H{"error": "invalid " + kind + " id"})
 		return id, false
 	}
 	return id, true
@@ -93,6 +98,15 @@ func postId(c *gin.Context) (pgtype.UUID, bool) {
 // postError answers a failed post query. A post of someone else counts as not found.
 func postError(c *gin.Context, err error) {
 	if errors.Is(err, pgx.ErrNoRows) {
+		c.JSON(404, gin.H{"error": "post not found"})
+		return
+	}
+	serverError(c, err)
+}
+
+// postReferenceError answers a failed insert that refers to a post, which may have just been deleted.
+func postReferenceError(c *gin.Context, err error) {
+	if db.IsMissingReference(err) {
 		c.JSON(404, gin.H{"error": "post not found"})
 		return
 	}

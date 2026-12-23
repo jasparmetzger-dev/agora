@@ -35,8 +35,7 @@ function submit(values: Record<string, string>) {
 
 beforeAll(() => {
   document.body.append(root);
-  URL.createObjectURL = vi.fn(() => "blob:video");
-  URL.revokeObjectURL = vi.fn();
+  HTMLMediaElement.prototype.load = () => {}; // jsdom has no media support
   startApp(root, api);
 });
 
@@ -68,7 +67,7 @@ test("wrong credentials are explained", async () => {
 
 test("the feed loads no video until asked, then marks it as played", async () => {
   vi.spyOn(api, "feed").mockResolvedValue([post(1), post(2)]);
-  const video = vi.spyOn(api, "video").mockResolvedValue(new Blob(["x"]));
+  const video = vi.spyOn(api, "videoUrl").mockResolvedValue("/api/video-1");
   await go("#/feed");
   await text("That's the end");
   expect(video).not.toHaveBeenCalled();
@@ -76,19 +75,65 @@ test("the feed loads no video until asked, then marks it as played", async () =>
   expect(root.textContent).toContain("0 of 2 played");
 
   button("Play video").click();
-  await text("1 of 2 played");
+  await vi.waitFor(() => expect($("video")).not.toBeNull());
   expect(video).toHaveBeenCalledExactlyOnceWith("id-1");
-  expect($("video")).not.toBeNull();
+  expect($("video").getAttribute("src")).toBe("/api/video-1");
+  $("video").dispatchEvent(new Event("loadedmetadata"));
+  await text("1 of 2 played");
 });
 
 test("a failed video can be retried", async () => {
   vi.spyOn(api, "feed").mockResolvedValue([post(1)]);
-  vi.spyOn(api, "video").mockRejectedValue(new ApiError(404, "missing file"));
+  vi.spyOn(api, "videoUrl").mockRejectedValue(new ApiError(404, "missing file"));
   await go("#/feed");
   await text("That's the end");
   button("Play video").click();
   await text("missing file");
   expect(button("Play video").disabled).toBe(false);
+});
+
+test("a video that breaks off resumes with a new URL", async () => {
+  vi.spyOn(api, "feed").mockResolvedValue([post(1)]);
+  vi.spyOn(api, "videoUrl").mockResolvedValueOnce("/api/old").mockResolvedValueOnce("/api/new");
+  await go("#/feed");
+  await text("That's the end");
+  button("Play video").click();
+  await vi.waitFor(() => expect($("video")).not.toBeNull());
+  const first = $<HTMLVideoElement>("video");
+  first.dispatchEvent(new Event("loadedmetadata"));
+  first.currentTime = 42;
+  first.dispatchEvent(new Event("error"));
+  await text("The video stopped loading.");
+
+  button("Play video").click();
+  await vi.waitFor(() => expect($("video")?.getAttribute("src")).toBe("/api/new"));
+  $("video").dispatchEvent(new Event("loadedmetadata"));
+  expect($<HTMLVideoElement>("video").currentTime).toBe(42);
+});
+
+test("a video that never starts can be retried", async () => {
+  vi.spyOn(api, "feed").mockResolvedValue([post(1)]);
+  vi.spyOn(api, "videoUrl").mockResolvedValue("/api/broken");
+  await go("#/feed");
+  await text("That's the end");
+  button("Play video").click();
+  await vi.waitFor(() => expect($("video")).not.toBeNull());
+  $("video").dispatchEvent(new Event("error"));
+  await text("This video can't be played.");
+  expect(button("Play video").disabled).toBe(false);
+  expect(root.textContent).toContain("0 of 1 played");
+});
+
+test("leaving the page stops the download", async () => {
+  vi.spyOn(api, "feed").mockResolvedValue([post(1)]);
+  vi.spyOn(api, "videoUrl").mockResolvedValue("/api/video-1");
+  await go("#/feed");
+  await text("That's the end");
+  button("Play video").click();
+  await vi.waitFor(() => expect($("video")).not.toBeNull());
+  const video = $("video");
+  await go("#/post");
+  expect(video.hasAttribute("src")).toBe(false);
 });
 
 test("post content is never parsed as HTML", async () => {

@@ -216,6 +216,20 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
+const lockUser = `-- name: LockUser :one
+SELECT id
+FROM users
+WHERE id = $1
+FOR UPDATE
+`
+
+// Blocks new posts by the user until the transaction ends.
+func (q *Queries) LockUser(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUser, id)
+	err := row.Scan(&id)
+	return id, err
+}
+
 const updatePasswordById = `-- name: UpdatePasswordById :one
 UPDATE users
 SET password_hash = $2, token_version = token_version + 1, updated_at = NOW()

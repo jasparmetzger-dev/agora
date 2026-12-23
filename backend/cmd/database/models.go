@@ -8,6 +8,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Comment struct {
+	ID        pgtype.UUID
+	PostID    pgtype.UUID
+	UserID    pgtype.UUID
+	Content   string
+	CreatedAt pgtype.Timestamptz
+}
+
+type Like struct {
+	PostID    pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type Post struct {
 	ID        pgtype.UUID
 	Url       pgtype.Text

@@ -1,7 +1,11 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jasparmetzger-dev/agora/cmd/auth"
 	db "github.com/jasparmetzger-dev/agora/cmd/database"
 	"github.com/jasparmetzger-dev/agora/conf"
@@ -15,6 +19,44 @@ func GetProfileHandler(q *db.Queries) gin.HandlerFunc {
 			return
 		}
 		c.JSON(200, gin.H{"user": newUserResponse(user)})
+	}
+}
+
+// publicUser is what other users may see: no email.
+type publicUser struct {
+	ID        pgtype.UUID
+	Username  string
+	CreatedAt pgtype.Timestamptz
+}
+
+// GET, "/profile/:id", the profile and posts of any user
+func GetUserProfileHandler(q *db.Queries) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := pathId(c, "id", "user")
+		if !ok {
+			return
+		}
+		user, err := q.GetUserById(c, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			c.JSON(404, gin.H{"error": "user not found"})
+			return
+		}
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		posts, err := q.ListPublicPostsByUserId(c, id)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		if posts == nil {
+			posts = []db.ListPublicPostsByUserIdRow{} // [] instead of null in the JSON
+		}
+		c.JSON(200, gin.H{
+			"user":  publicUser{ID: user.ID, Username: user.Username, CreatedAt: user.CreatedAt},
+			"posts": posts,
+		})
 	}
 }
 

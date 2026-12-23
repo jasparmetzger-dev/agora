@@ -4,6 +4,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file: .env
 
     # Only from this machine: the login rate limit is in the frontend's nginx.
@@ -16,6 +18,17 @@ services:
       interval: 30s
       timeout: 15s
       retries: 3
+
+  # Applies new migrations, then exits. The API only starts if this succeeds.
+  migrate:
+    image: migrate/migrate:v4.19.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./backend/cmd/database/migrations:/migrations:ro
+    entrypoint: ["sh", "-c", 'exec migrate -path /migrations -database "$$DATABASE_URL" up']
 
   python-algo:
     build: ./ranker
@@ -44,7 +57,8 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d agora"]
+      # -h: during first-time setup the server only listens on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d agora"]
       interval: 15s
       timeout: 5s
       retries: 5

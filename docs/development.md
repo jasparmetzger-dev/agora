@@ -35,12 +35,17 @@ The scripts in `scripts/curl_tests/` are manual checks against a running API. Th
 
 ## Changing the database
 
-1. Add the next numbered pair to `backend/cmd/database/migrations/`, such as `003_add_likes.up.sql` and `003_add_likes.down.sql`.
-2. Apply it from the repo root, with `DATABASE_URL` pointing at `localhost`:
+1. Add the next numbered pair to `backend/cmd/database/migrations/`, such as `006_add_topics.up.sql` and `006_add_topics.down.sql`.
+2. Apply it. `docker compose up` does this too, before the API starts:
 
    ```sh
-   docker run --rm --network host -v "$PWD/backend/cmd/database/migrations:/m" \
-     migrate/migrate -path=/m -database "$DATABASE_URL" up
+   docker compose run --rm migrate
+   ```
+
+   If a migration fails, the API does not start. See `docker compose logs migrate`. After fixing the migration, clear the "dirty" mark by setting the last version that worked, then apply again:
+
+   ```sh
+   docker compose run --rm --entrypoint sh migrate -c 'migrate -path /migrations -database "$DATABASE_URL" force <version>'
    ```
 
 3. Edit the SQL in `backend/cmd/database/queries/` if needed, then regenerate the Go code:

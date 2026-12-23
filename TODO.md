@@ -34,19 +34,21 @@ Work test-first: write a failing test, then fix. Run everything with `./scripts/
 - [x] Finite feed, videos load on click
 - [x] Post a video; edit and delete your own
 - [x] Change profile and password
-- [ ] Stream videos. They currently download completely before playing, because the endpoint needs a header that `<video src>` can't send. Short-lived signed video URLs would solve it.
+- [x] Stream videos through short-lived signed URLs
 - [ ] Upload progress and cancel
 - [ ] Profile pages for other users
+- [ ] Likes and comments
+- [ ] Delete your account
 - [ ] Improve the UX
 
 ### Backend and infrastructure
 
 - [x] `GET /feed`, `GET /posts/:id`
-- [ ] Run migrations as part of `docker compose up`
+- [x] Run migrations as part of `docker compose up`
 - [ ] Run `scripts/test.sh` in CI
-- [ ] Indexes on `posts.created_at` and `posts.user_id`
-- [ ] Likes and comments
+- [x] Indexes on `posts.created_at` and `posts.user_id`
+- [x] `GET /profile/:id`, likes and comments (API only)
 - [ ] An actual algorithm for the next video, in the ranker. The feed is chronological and nothing calls the ranker; ranking may also conflict with "unaddictive".
 - [ ] Email verification and password reset
-- [ ] Account deletion, including the user's video files
+- [x] `DELETE /profile` deletes the account and its video files (API only)
 - [ ] Hosting, with HTTPS

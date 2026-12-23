@@ -20,6 +20,13 @@ FROM posts
 WHERE user_id = $1
 ORDER BY created_at DESC;
 
+-- Leaves out the url, which is a server path.
+-- name: ListPublicPostsByUserId :many
+SELECT id, user_id, title, content, created_at
+FROM posts
+WHERE user_id = $1
+ORDER BY created_at DESC, id;
+
 -- name: GetPostsByTitle :many
 SELECT *
 FROM posts
@@ -37,6 +44,12 @@ RETURNING *;
 DELETE FROM posts
 WHERE id = $1 AND user_id = $2
 RETURNING *;
+
+
+-- name: DeletePostsByUserId :many
+DELETE FROM posts
+WHERE user_id = $1
+RETURNING url;
 
 
 -- name: ListPosts :many

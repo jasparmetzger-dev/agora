@@ -66,8 +66,9 @@ export class Api {
     await this.request("DELETE", `/posts/${id}`);
   }
 
-  async video(id: string): Promise<Blob> {
-    return (await this.request("GET", `/posts/${id}/video`)).blob();
+  /** An address <video> can stream from without a header. It expires after a while. */
+  async videoUrl(id: string): Promise<string> {
+    return `/api${(await this.json<{ url: string }>("GET", `/posts/${id}/video/url`)).url}`;
   }
 
   async profile(): Promise<User> {

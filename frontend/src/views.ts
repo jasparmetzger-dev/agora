@@ -136,28 +136,52 @@ function player(api: Api, post: Post, onLeave: Context["onLeave"], onPlay: () =>
   status.setAttribute("role", "status");
   const frame = el("div", { className: "player" }, button, status);
   let left = false;
-  onLeave(() => (left = true));
+  let resumeAt = 0;
+  let stop = () => {};
+  onLeave(() => {
+    left = true;
+    stop();
+  });
+
+  const offerPlay = (reason: string) => {
+    button.disabled = false;
+    button.textContent = "Play video";
+    status.textContent = reason;
+    frame.replaceChildren(button, status);
+  };
 
   button.addEventListener("click", async () => {
     button.disabled = true;
     button.textContent = "Loading video…";
     status.textContent = "";
     try {
-      const blob = await api.video(post.ID);
+      const src = await api.videoUrl(post.ID);
       if (left) return;
-      const src = URL.createObjectURL(blob);
-      onLeave(() => URL.revokeObjectURL(src));
       const video = el("video", { src, controls: true, autoplay: true, playsInline: true });
-      video.addEventListener("error", () => {
-        frame.replaceChildren(el("p", { className: "status error" }, "Your browser can't play this file."));
+      let loaded = false;
+      video.addEventListener("loadedmetadata", () => {
+        loaded = true;
+        if (resumeAt > 0) video.currentTime = resumeAt;
+        onPlay();
       });
+      video.addEventListener("error", () => {
+        if (loaded) resumeAt = video.currentTime;
+        offerPlay(
+          loaded
+            ? "The video stopped loading. Press play to continue."
+            : "This video can't be played. Try again, or try another browser.",
+        );
+        button.focus();
+      });
+      // Removing the element alone would let it keep downloading.
+      stop = () => {
+        video.removeAttribute("src");
+        video.load();
+      };
       frame.replaceChildren(video);
       video.focus();
-      onPlay();
     } catch (error) {
-      button.disabled = false;
-      button.textContent = "Play video";
-      status.textContent = message(error);
+      offerPlay(message(error));
     }
   });
   return frame;
