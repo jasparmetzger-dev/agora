@@ -1,6 +1,6 @@
 # Agora
 
-A secure and unaddictive social media platform. People post short videos; the feed is chronological, nothing autoplays, and the feed ends.
+An MVP of a secure and unaddictive social media app, with a focus on infrastructure: an HTTP API in Go with _gin_, and a small web client on top. People post short videos; the feed is chronological, nothing autoplays, and the feed ends.
 
 ## Parts
 
