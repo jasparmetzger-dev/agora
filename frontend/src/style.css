@@ -1,12 +1,15 @@
 /* Colours of painted Greek stonework: marble, Egyptian blue, ochre. */
 :root {
-  --marble: #e8edf1;
-  --stone: #c3ced8;
+  --marble: #f1f4f7;
+  --stone: #d0d9e1;
   --ink: #14233b;
   --muted: #4b5b72;
   --blue: #1b4b9b;
+  --deep: #133873;
   --ochre: #f2b632;
   --red: #a1232b;
+  /* The grooves of a column, on anything carved from stone. */
+  --flute: rgb(20 35 59 / 0.13);
 
   color-scheme: light;
   font: 400 1.0625rem/1.55 "Commissioner Variable", system-ui, sans-serif;
@@ -59,15 +62,11 @@ article:focus {
 header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem 2rem;
-  padding: 1rem clamp(1rem, 4vw, 2.5rem);
-  color: #fff;
-  background: var(--blue);
-}
-
-header :focus-visible {
-  outline-color: var(--ochre);
+  align-items: center;
+  gap: 0.5rem 2.5rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  background: #fff;
+  border-bottom: 1px solid var(--stone);
 }
 
 .wordmark {
@@ -78,59 +77,103 @@ header :focus-visible {
   text-decoration: none;
 }
 
-header .wordmark {
-  color: #fff;
-}
-
 nav {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
+  align-items: center;
+  gap: 0.25rem clamp(1rem, 3vw, 1.75rem);
 }
 
 nav a {
-  padding: 0.35rem 0;
-  color: #fff;
+  padding: 0.5rem 0 0.35rem;
+  font-weight: 550;
+  color: var(--ink);
+  white-space: nowrap;
   text-decoration: none;
   border-bottom: 3px solid transparent;
 }
 
 nav a:hover {
-  border-color: rgb(255 255 255 / 0.5);
+  border-color: var(--stone);
 }
 
 nav a[aria-current] {
   border-color: var(--ochre);
 }
 
+/* The one thing to do rather than a place to go. */
+nav a[href="#/post"] {
+  margin-left: auto;
+  padding: 0.4rem 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--blue);
+  border: 0;
+  border-radius: 6px;
+}
+
+nav a[href="#/post"]:hover,
+nav a[href="#/post"][aria-current] {
+  background: var(--deep);
+}
+
+/* On phones the links get their own row, and the button stays by the name. */
+@media (max-width: 36rem) {
+  header {
+    position: relative;
+  }
+  nav {
+    flex-basis: 100%;
+  }
+  nav a[href="#/post"] {
+    position: absolute;
+    top: 0.75rem;
+    right: 1rem;
+  }
+}
+
 main {
-  max-width: 46rem;
+  max-width: 66rem;
   margin: 0 auto;
   padding: clamp(2rem, 6vw, 4rem) 1rem 5rem;
 }
 
 .narrow {
-  max-width: 30rem;
+  max-width: 46rem;
+  margin: 0 auto;
 }
 
 .narrow,
 .empty {
   display: grid;
-  gap: 1.75rem;
+  gap: 2rem;
   justify-items: start;
 }
 
+.empty {
+  padding: clamp(1rem, 8vw, 5rem) 0;
+}
+
 .narrow > form,
-.narrow > section,
-.narrow section form {
+.narrow > section {
   width: 100%;
+}
+
+.narrow > form,
+.panel {
+  padding: clamp(1.25rem, 4vw, 2rem);
+  background: #fff;
+  border: 1px solid var(--stone);
+  border-radius: 10px;
 }
 
 .narrow section {
   display: grid;
-  gap: 1rem;
-  padding-bottom: 1.75rem;
-  border-bottom: 1px solid var(--stone);
+  gap: 1rem 2rem;
+  align-items: start;
+  padding-top: 2rem;
+  border-top: 1px solid var(--stone);
 }
 
 .notice {
@@ -144,16 +187,40 @@ main {
 /* Welcome */
 .welcome {
   display: grid;
-  gap: 3rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
 }
 
 .welcome h1 {
-  margin: 3rem 0 1.25rem;
-  font-size: clamp(2.75rem, 9vw, 4.5rem);
+  margin: clamp(1.5rem, 5vw, 3rem) 0 1rem;
+  font-size: clamp(2.75rem, 8vw, 4.75rem);
+}
+
+.welcome .columns {
+  margin-top: 2.5rem;
+}
+
+/* A feed being watched to its end, once. */
+.welcome .columns span::before {
+  background-size: auto, 100% 100%;
+  animation: paint 0.7s ease-out backwards;
+}
+
+.welcome .columns span:nth-child(1)::before { animation-delay: 0.5s; }
+.welcome .columns span:nth-child(2)::before { animation-delay: 0.85s; }
+.welcome .columns span:nth-child(3)::before { animation-delay: 1.2s; }
+.welcome .columns span:nth-child(4)::before { animation-delay: 1.55s; }
+.welcome .columns span:nth-child(5)::before { animation-delay: 1.9s; }
+.welcome .columns span:nth-child(6)::before { animation-delay: 2.25s; }
+
+@keyframes paint {
+  from {
+    background-size: auto, 100% 0;
+  }
 }
 
 .lead {
-  max-width: 34ch;
+  max-width: 36ch;
   font-size: 1.2rem;
 }
 
@@ -164,56 +231,70 @@ main {
 }
 
 @media (min-width: 56rem) {
-  main:has(.welcome) {
-    max-width: 66rem;
-  }
   .welcome {
-    grid-template-columns: 1fr 22rem;
-    gap: 6rem;
+    grid-template-columns: minmax(0, 1fr) 23rem;
+    gap: 5rem;
+    align-items: center;
   }
-  .panel {
-    margin-top: 5.5rem;
+  .narrow section {
+    grid-template-columns: 12rem 1fr;
   }
 }
 
 /* Colonnade */
 .colonnade {
-  margin: 2rem 0 4rem;
+  margin: 2.25rem 0 clamp(3rem, 7vw, 4.5rem);
 }
 
 .columns {
   display: flex;
-  height: 5.5rem;
-  padding: 0 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  height: 7rem;
+  padding: 0 0.4rem;
   border: solid var(--ink);
-  border-width: 0.6rem 0 0.35rem;
+  border-width: 0.6rem 0 0.4rem;
 }
 
-/* The button is the whole bay; the shaft inside it is what gets painted. */
-.columns button {
-  flex: 1 1 0;
+/* The child is the whole bay; the shaft and the capital inside it are what gets drawn. */
+.columns > * {
+  position: relative;
+  flex: 0 1 4rem;
+  width: 4rem;
   min-width: 0;
-  max-width: 4rem;
+  min-height: 0;
   padding: 0;
   background: none;
   border: 0;
   border-radius: 0;
 }
 
-.columns button::before {
+.columns > *::before {
   content: "";
   display: block;
-  width: 70%;
+  width: 62%;
   height: 100%;
   margin: 0 auto;
-  background: linear-gradient(var(--ochre), var(--ochre)) bottom / 100% 0 no-repeat #fff;
+  background:
+    repeating-linear-gradient(90deg, var(--flute) 0 1px, transparent 1px 6px),
+    linear-gradient(var(--ochre), var(--ochre)) bottom / 100% 0 no-repeat,
+    #fff;
   border: solid var(--ink);
   border-width: 0 1.5px;
   transition: background-size 0.7s ease-out;
 }
 
-.columns button.played::before {
-  background-size: 100% 100%;
+.columns > *::after {
+  content: "";
+  position: absolute;
+  inset: 0 10% auto;
+  height: 0.4rem;
+  background: var(--ink);
+  border-radius: 0 0 0.4rem 0.4rem;
+}
+
+.columns .played::before {
+  background-size: auto, 100% 100%;
 }
 
 .columns button:hover::before {
@@ -221,30 +302,43 @@ main {
 }
 
 .colonnade p {
-  margin-top: 0.6rem;
+  margin-top: 0.75rem;
   color: var(--muted);
 }
 
 /* Posts */
 article {
-  margin-top: 3.5rem;
-  scroll-margin-top: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+  align-items: start;
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  scroll-margin-top: 1.5rem;
 }
 
+@media (min-width: 56rem) {
+  article {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+/* Bare stone until it is played, like the columns. */
 .player {
   display: grid;
   place-items: center;
   place-content: center;
   gap: 0.75rem;
   aspect-ratio: 16 / 9;
-  margin-bottom: 1rem;
+  padding: 1rem;
   overflow: hidden;
-  background: var(--ink);
-  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #d3dce4 0, #e3e9ee 8px, #eaeff3 30px, #dde4ea 40px);
+  border-radius: 6px;
 }
 
 .player:has(video) {
   place-content: stretch;
+  padding: 0;
+  background: var(--ink);
 }
 
 .player video {
@@ -253,8 +347,12 @@ article {
   min-height: 0;
 }
 
-.player .status.error {
-  color: #ffc9c9;
+.player .status {
+  max-width: 40ch;
+  padding: 0.25rem 0.75rem;
+  text-align: center;
+  background: #fff;
+  border-radius: 6px;
 }
 
 .byline {
@@ -271,7 +369,7 @@ article {
 .feed footer {
   margin-top: 5rem;
   padding-top: 1.5rem;
-  border-top: 0.6rem solid var(--ink);
+  border-top: 0.4rem solid var(--ink);
 }
 
 /* Controls */
@@ -285,8 +383,12 @@ button,
   text-decoration: none;
   cursor: pointer;
   background: transparent;
-  border: 1.5px solid currentColor;
-  border-radius: 4px;
+  border: 1.5px solid #73839a;
+  border-radius: 6px;
+}
+
+button:hover {
+  border-color: currentColor;
 }
 
 button:disabled {
@@ -301,9 +403,32 @@ button:disabled {
   border-color: var(--blue);
 }
 
+.primary:hover,
+.button:hover {
+  background: var(--deep);
+  border-color: var(--deep);
+}
+
 .play {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding-inline: 1.3rem 1.5rem;
   background: var(--ochre);
   border-color: var(--ochre);
+}
+
+.play::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.95rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.play:hover {
+  border-color: var(--ink);
 }
 
 .danger {
@@ -355,7 +480,28 @@ textarea {
   color: inherit;
   background: #fff;
   border: 1.5px solid #73839a;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+/* Big enough to drop a file on. */
+input[type="file"] {
+  padding: 1.75rem 1rem;
+  background: var(--marble);
+  border-style: dashed;
+  cursor: pointer;
+}
+
+input::file-selector-button {
+  min-height: 2.5rem;
+  margin-right: 1rem;
+  padding: 0.4rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  background: #fff;
+  border: 1.5px solid #73839a;
+  border-radius: 6px;
 }
 
 textarea {
@@ -371,7 +517,9 @@ textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before {
     transition: none !important;
+    animation: none !important;
   }
 }

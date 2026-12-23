@@ -22,3 +22,10 @@ export function colonnade(titles: string[], onPick: (index: number) => void) {
     },
   };
 }
+
+/** The same drawing as decoration. The style sheet paints up to six columns one after another. */
+export function paintedColumns(count: number): HTMLElement {
+  const node = el("div", { className: "columns" }, ...Array.from({ length: count }, () => el("span")));
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}

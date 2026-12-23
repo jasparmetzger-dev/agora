@@ -4,9 +4,9 @@ import { accountView, authView, feedView, postView, yoursView, type View } from 
 
 const ROUTES: Record<string, { label: string; view: View }> = {
   "#/feed": { label: "Feed", view: feedView },
-  "#/post": { label: "Post a video", view: postView },
   "#/yours": { label: "Your posts", view: yoursView },
   "#/account": { label: "Account", view: accountView },
+  "#/post": { label: "Post a video", view: postView },
 };
 
 export function startApp(root: HTMLElement, api: Api): void {

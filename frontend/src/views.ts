@@ -1,5 +1,5 @@
 import { ApiError, type Api, type FeedPost, type Post } from "./api";
-import { colonnade } from "./colonnade";
+import { colonnade, paintedColumns } from "./colonnade";
 import { el, field, form, formatDate, message, textField } from "./dom";
 
 export interface Context {
@@ -80,6 +80,7 @@ export const authView: View = async ({ api, refresh }) => {
         { className: "lead" },
         "See the newest posts in order. Nothing plays until you press play, and nothing more loads when you reach the end.",
       ),
+      paintedColumns(6),
     ),
     panel,
   );
@@ -122,13 +123,17 @@ function feedPost(post: FeedPost, video: Node): HTMLElement {
     "article",
     { tabIndex: -1 },
     video,
-    el("h2", {}, post.Title || "Untitled"),
-    el("p", { className: "byline" }, `${post.Username}, ${formatDate(post.CreatedAt)}`),
-    el("p", { className: "content" }, post.Content),
+    el(
+      "div",
+      {},
+      el("h2", {}, post.Title || "Untitled"),
+      el("p", { className: "byline" }, `${post.Username}, ${formatDate(post.CreatedAt)}`),
+      el("p", { className: "content" }, post.Content),
+    ),
   );
 }
 
-/** Fetches the video only after a click. The endpoint needs a header, so <video src> can't load it directly. */
+/** Loads nothing until a click, then streams. If the stream breaks, pressing play gets a new URL and resumes. */
 function player(api: Api, post: Post, onLeave: Context["onLeave"], onPlay: () => void): HTMLElement {
   const button = el("button", { className: "play" }, "Play video");
   button.setAttribute("aria-label", `Play ${post.Title || "untitled video"}`);
