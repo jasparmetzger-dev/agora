@@ -9,12 +9,11 @@ import (
 // GET, "/profile"
 func GetProfileHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		user, err, status := MakeUserFromHeader(q, c)
-		if err != nil {
-			c.JSON(status, gin.H{"error": err.Error()})
+		user, ok := currentUser(q, c)
+		if !ok {
 			return
 		}
-		c.JSON(200, gin.H{"user": user})
+		c.JSON(200, gin.H{"user": newUserResponse(user)})
 	}
 }
 
@@ -23,8 +22,8 @@ func UpdateProfileHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		//validate req
 		var req struct {
-			Username string `json:"username"`
-			Email    string `json:"email"`
+			Username string `json:"username" binding:"max=255"`
+			Email    string `json:"email" binding:"omitempty,email,max=255"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(400, gin.H{"error": err.Error()})
@@ -32,9 +31,8 @@ func UpdateProfileHandler(q *db.Queries) gin.HandlerFunc {
 		}
 
 		//get user
-		user, err, status := MakeUserFromHeader(q, c)
-		if err != nil {
-			c.JSON(status, gin.H{"error": err.Error()})
+		user, ok := currentUser(q, c)
+		if !ok {
 			return
 		}
 
@@ -47,18 +45,21 @@ func UpdateProfileHandler(q *db.Queries) gin.HandlerFunc {
 		}
 
 		new_user, err := UserUpdateHelper(q, c, user)
+		if db.IsDuplicate(err) {
+			c.JSON(409, gin.H{"error": "username or email is already taken"})
+			return
+		}
 		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 
 		//return
-		c.JSON(200, gin.H{"message": "successfully updated user", "user": new_user})
+		c.JSON(200, gin.H{"message": "successfully updated user", "user": newUserResponse(new_user)})
 	}
 }
 
 // PATCH, "/profile/changepassword"
-// PASSWORD LENGTH CHECK??
 func ChangePasswordHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		//validate req
@@ -70,10 +71,13 @@ func ChangePasswordHandler(q *db.Queries) gin.HandlerFunc {
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
+		if err := auth.ValidatePassword(req.NewPassword); err != nil {
+			c.JSON(400, gin.H{"error": err.Error()})
+			return
+		}
 		//get user
-		user, err, status := MakeUserFromHeader(q, c)
-		if err != nil {
-			c.JSON(status, gin.H{"error": err.Error()})
+		user, ok := currentUser(q, c)
+		if !ok {
 			return
 		}
 		//validate passwords
@@ -81,19 +85,18 @@ func ChangePasswordHandler(q *db.Queries) gin.HandlerFunc {
 			c.JSON(401, gin.H{"error": "invalid old_password, must match the set password"})
 			return
 		}
-		//check pwd-requirements here
-		//...
 		//set new password
-		user.PasswordHash, err = auth.HashPassword(req.NewPassword)
+		hash, err := auth.HashPassword(req.NewPassword)
 		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error(), "message": "new password could not be assigned"})
+			serverError(c, err)
 			return
 		}
+		user.PasswordHash = hash
 		new_user, err := UserUpdateHelper(q, c, user)
 		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error(), "message": "user could not be updated"})
+			serverError(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"user": new_user, "message": "updated password successfully"})
+		c.JSON(200, gin.H{"user": newUserResponse(new_user), "message": "updated password successfully"})
 	}
 }

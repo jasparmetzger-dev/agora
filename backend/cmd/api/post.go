@@ -8,14 +8,8 @@ import (
 // GET, "posts/:id", auth required
 func GetPostMetaDataHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, err := ValidatePostUUID(c)
-		if err != nil {
-			c.JSON(400, gin.H{"error": err.Error()})
-			return
-		}
-		post, err := q.GetPostById(c, id)
-		if err != nil {
-			c.JSON(401, gin.H{"error": err.Error()})
+		post, ok := getPost(q, c)
+		if !ok {
 			return
 		}
 		c.JSON(200, gin.H{"post": post})
@@ -26,16 +20,15 @@ func GetPostMetaDataHandler(q *db.Queries) gin.HandlerFunc {
 
 func GetVideoHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		path, err := getPostUrl(q, c)
-		if err != nil {
-			c.JSON(404, gin.H{"error": err.Error()})
+		post, ok := getPost(q, c)
+		if !ok {
 			return
 		}
-		c.File(path)
+		c.File(post.Url.String)
 	}
 }
 
-// PATCH, "posts/:id", auth required
+// PATCH, "posts/:id", auth required, only for the author
 func PatchPostHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		//validate input
@@ -48,16 +41,18 @@ func PatchPostHandler(q *db.Queries) gin.HandlerFunc {
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
-
-		//get post
-		id, err := ValidatePostUUID(c)
-		if err != nil {
-			c.JSON(401, gin.H{"error": err.Error()})
+		if titleTooLong(req.Title) {
+			c.JSON(400, gin.H{"error": "title must be at most 255 characters"})
 			return
 		}
-		post, err := q.GetPostById(c, id)
-		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error()})
+
+		//get post
+		userId, ok := currentUserId(c)
+		if !ok {
+			return
+		}
+		post, ok := getPost(q, c)
+		if !ok {
 			return
 		}
 
@@ -69,14 +64,15 @@ func PatchPostHandler(q *db.Queries) gin.HandlerFunc {
 			post.Title = req.Title
 		}
 		params := db.UpdatePostByIdParams{}
-		params.ID = id
+		params.ID = post.ID
+		params.UserID = userId
 		params.Title = post.Title
 		params.Content = post.Content
 
 		//update
 		new_post, err := q.UpdatePostById(c, params)
 		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error()})
+			postError(c, err)
 			return
 		}
 		c.JSON(200, gin.H{"message": "update successful", "post": new_post})
@@ -84,19 +80,23 @@ func PatchPostHandler(q *db.Queries) gin.HandlerFunc {
 	}
 }
 
-// DELETE, "posts/:id", auth required
+// DELETE, "posts/:id", auth required, only for the author
 func DeletePostHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, err := ValidatePostUUID(c)
-		if err != nil {
-			c.JSON(401, gin.H{"error": err.Error()})
+		userId, ok := currentUserId(c)
+		if !ok {
 			return
 		}
-		post, err := q.DeletePostById(c, id)
-		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error()})
+		id, ok := postId(c)
+		if !ok {
 			return
 		}
+		post, err := q.DeletePostById(c, db.DeletePostByIdParams{ID: id, UserID: userId})
+		if err != nil {
+			postError(c, err)
+			return
+		}
+		removeVideo(post.Url.String)
 		c.JSON(200, gin.H{"message": "successful deletion", "post": post})
 	}
 }

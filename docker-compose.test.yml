@@ -1,0 +1,57 @@
+# Used by scripts/test.sh. Has its own project name, so it never touches the dev stack.
+name: agora-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: agora_test
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      # -h: during first-time setup the server only listens on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d agora_test"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  backend:
+    image: golang:1.26
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgresql://postgres:test@postgres:5432/agora_test?sslmode=disable
+    working_dir: /src
+    volumes:
+      - ./backend:/src:ro
+      - go_cache:/root/.cache
+      - go_modules:/go/pkg/mod
+    command: sh -c "go vet ./... && go test ./..."
+
+  frontend:
+    image: node:24-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/src:ro
+      - npm_cache:/root/.npm
+    # Copied, so no root-owned node_modules ends up in the working tree.
+    command: >
+      sh -c "cd /src && cp -r package.json package-lock.json tsconfig.json vite.config.ts index.html public src tests /app
+      && cd /app && npm ci --no-fund --no-audit && npm test && npm run build"
+
+  ranker:
+    image: python:3.12-slim
+    working_dir: /src
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./ranker:/src:ro
+      - pip_cache:/root/.cache/pip
+    command: sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt && python -m pytest -p no:cacheprovider"
+
+volumes:
+  go_cache:
+  go_modules:
+  npm_cache:
+  pip_cache:

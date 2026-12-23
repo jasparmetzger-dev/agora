@@ -1,7 +1,7 @@
 package auth
 
 import (
-	"errors"
+	"log"
 
 	"github.com/gin-gonic/gin"
 	db "github.com/jasparmetzger-dev/agora/cmd/database"
@@ -11,55 +11,45 @@ import (
 func RegisterHandler(q *db.Queries) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req struct {
-			Username string `json:"username" binding:"required"`
-			Email    string `json:"email" binding:"required,email"`
-			Password string `json:"password" binding:"required,min=8"`
+			Username string `json:"username" binding:"required,max=255"`
+			Email    string `json:"email" binding:"required,email,max=255"`
+			Password string `json:"password" binding:"required"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
+		if err := ValidatePassword(req.Password); err != nil {
+			c.JSON(400, gin.H{"error": err.Error()})
+			return
+		}
 
 		token, err := register(req.Username, req.Email, req.Password, c, q)
+		if db.IsDuplicate(err) {
+			c.JSON(409, gin.H{"error": "username or email is already taken"})
+			return
+		}
 		if err != nil {
-			c.JSON(401, gin.H{"error": err.Error(), "message": "registering didnt work"})
+			log.Printf("register: %v", err)
+			c.JSON(500, gin.H{"error": "internal server error"})
 			return
 		}
 		c.JSON(200, gin.H{"token": token})
 	}
 }
-func register(username, email, password string, c *gin.Context, q *db.Queries) (string, error) {
-	// Check if the username already exists
-	_, err := q.GetUserByUsername(c, username)
-	if err == nil {
-		return "", errors.New("username already exists")
-	}
 
-	//make user
+func register(username, email, password string, c *gin.Context, q *db.Queries) (string, error) {
 	hashedPassword, err := HashPassword(password)
 	if err != nil {
 		return "", err
 	}
-	params := db.CreateUserParams{
+	user, err := q.CreateUser(c, db.CreateUserParams{
 		Username:     username,
 		Email:        email,
 		PasswordHash: hashedPassword,
-	}
-	_, err = q.CreateUser(c, params)
+	})
 	if err != nil {
 		return "", err
 	}
-
-	//get user id
-	user, err := q.GetUserByUsername(c, username)
-	if err != nil {
-		return "", err
-	}
-
-	//generate token
-	token, err := GenerateJWT(user.ID.String(), conf.SECRET_KEY)
-	if err != nil {
-		return "", err
-	}
-	return token, nil
+	return GenerateJWT(user.ID.String(), conf.SECRET_KEY)
 }

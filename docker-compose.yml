@@ -6,8 +6,9 @@ services:
         condition: service_healthy
     env_file: .env
 
+    # Only from this machine: the login rate limit is in the frontend's nginx.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - uploads:/app/uploads
     healthcheck:
@@ -21,18 +22,25 @@ services:
     env_file: .env
     
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 15s
       retries: 3
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - go-api
+    ports:
+      - "3000:80"
 
   postgres:
     image: postgres:16-alpine
     env_file: .env
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/jasparmetzger-dev/agora/conf"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,7 +20,10 @@ func TestAuthMiddleware(t *testing.T) {
 
 	validToken, _ := GenerateJWT("user123", conf.SECRET_KEY)
 
+	noUser, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{}).SignedString([]byte(conf.SECRET_KEY))
+
 	cases := []tc{
+		{Name: "token without user", Token: noUser, ExpectCode: 401},
 		{Name: "valid token", Token: validToken, ExpectCode: 200},
 		{Name: "invalid token", Token: "badtoken", ExpectCode: 401},
 		{Name: "missing token", Token: "", ExpectCode: 401},

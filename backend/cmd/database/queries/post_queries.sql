@@ -29,13 +29,13 @@ ORDER BY created_at DESC;
 
 -- name: UpdatePostById :one
 UPDATE posts
-SET title = $2, content = $3, updated_at = NOW()
-WHERE id = $1
+SET title = $3, content = $4, updated_at = NOW()
+WHERE id = $1 AND user_id = $2
 RETURNING *;
 
 -- name: DeletePostById :one
 DELETE FROM posts
-WHERE id = $1
+WHERE id = $1 AND user_id = $2
 RETURNING *;
 
 
@@ -64,3 +64,10 @@ FROM posts;
 SELECT COUNT(*) AS count
 FROM posts
 WHERE user_id = $1;
+
+-- name: ListFeed :many
+SELECT posts.id, posts.user_id, posts.title, posts.content, posts.created_at, users.username
+FROM posts
+JOIN users ON users.id = posts.user_id
+ORDER BY posts.created_at DESC, posts.id
+LIMIT $1;

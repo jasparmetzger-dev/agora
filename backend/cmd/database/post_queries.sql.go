@@ -73,12 +73,17 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 
 const deletePostById = `-- name: DeletePostById :one
 DELETE FROM posts
-WHERE id = $1
+WHERE id = $1 AND user_id = $2
 RETURNING id, url, user_id, title, content, created_at, updated_at
 `
 
-func (q *Queries) DeletePostById(ctx context.Context, id pgtype.UUID) (Post, error) {
-	row := q.db.QueryRow(ctx, deletePostById, id)
+type DeletePostByIdParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) DeletePostById(ctx context.Context, arg DeletePostByIdParams) (Post, error) {
+	row := q.db.QueryRow(ctx, deletePostById, arg.ID, arg.UserID)
 	var i Post
 	err := row.Scan(
 		&i.ID,
@@ -217,6 +222,50 @@ func (q *Queries) GetUserIdByPostId(ctx context.Context, id pgtype.UUID) (pgtype
 	return user_id, err
 }
 
+const listFeed = `-- name: ListFeed :many
+SELECT posts.id, posts.user_id, posts.title, posts.content, posts.created_at, users.username
+FROM posts
+JOIN users ON users.id = posts.user_id
+ORDER BY posts.created_at DESC, posts.id
+LIMIT $1
+`
+
+type ListFeedRow struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Title     string
+	Content   string
+	CreatedAt pgtype.Timestamptz
+	Username  string
+}
+
+func (q *Queries) ListFeed(ctx context.Context, limit int32) ([]ListFeedRow, error) {
+	rows, err := q.db.Query(ctx, listFeed, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFeedRow
+	for rows.Next() {
+		var i ListFeedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNPosts = `-- name: ListNPosts :many
 SELECT id, url, user_id, title, content, created_at, updated_at
 FROM posts
@@ -288,19 +337,25 @@ func (q *Queries) ListPosts(ctx context.Context) ([]Post, error) {
 
 const updatePostById = `-- name: UpdatePostById :one
 UPDATE posts
-SET title = $2, content = $3, updated_at = NOW()
-WHERE id = $1
+SET title = $3, content = $4, updated_at = NOW()
+WHERE id = $1 AND user_id = $2
 RETURNING id, url, user_id, title, content, created_at, updated_at
 `
 
 type UpdatePostByIdParams struct {
 	ID      pgtype.UUID
+	UserID  pgtype.UUID
 	Title   string
 	Content string
 }
 
 func (q *Queries) UpdatePostById(ctx context.Context, arg UpdatePostByIdParams) (Post, error) {
-	row := q.db.QueryRow(ctx, updatePostById, arg.ID, arg.Title, arg.Content)
+	row := q.db.QueryRow(ctx, updatePostById,
+		arg.ID,
+		arg.UserID,
+		arg.Title,
+		arg.Content,
+	)
 	var i Post
 	err := row.Scan(
 		&i.ID,

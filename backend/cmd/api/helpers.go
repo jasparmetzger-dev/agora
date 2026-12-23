@@ -1,38 +1,73 @@
 package api
 
 import (
+	"errors"
+	"log"
+	"unicode/utf8"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/jasparmetzger-dev/agora/cmd/database"
 )
 
 func MakeId() pgtype.UUID {
-	googleId := uuid.New()
-	var id pgtype.UUID
-	id.Scan(googleId.String())
-	return id
+	return pgtype.UUID{Bytes: uuid.New(), Valid: true}
+}
+
+// serverError logs the cause and keeps it from the client.
+func serverError(c *gin.Context, err error) {
+	log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
+	c.JSON(500, gin.H{"error": "internal server error"})
 }
 
 //USER HELPERS
 
-func ValidateUUID(c *gin.Context) (pgtype.UUID, error) {
-	userIdString := c.MustGet("UserId").(string)
-	var id pgtype.UUID
-	err := id.Scan(userIdString)
-	return id, err
+// userResponse is what clients may see of a user. db.User contains the password hash.
+type userResponse struct {
+	ID        pgtype.UUID
+	Username  string
+	Email     string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
 }
 
-func MakeUserFromHeader(q *db.Queries, c *gin.Context) (db.User, error, int) { //also return httpStatus
-	id, err := ValidateUUID(c)
-	if err != nil {
-		return db.User{}, err, 401
+func newUserResponse(u db.User) userResponse {
+	return userResponse{ID: u.ID, Username: u.Username, Email: u.Email, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt}
+}
+
+// currentUserId answers the request itself if it returns false.
+func currentUserId(c *gin.Context) (pgtype.UUID, bool) {
+	var id pgtype.UUID
+	if err := id.Scan(c.GetString("UserId")); err != nil {
+		c.JSON(401, gin.H{"error": "invalid token claims"})
+		return id, false
+	}
+	return id, true
+}
+
+// currentUser answers the request itself if it returns false.
+func currentUser(q *db.Queries, c *gin.Context) (db.User, bool) {
+	id, ok := currentUserId(c)
+	if !ok {
+		return db.User{}, false
 	}
 	user, err := q.GetUserById(c, id)
-	if err != nil {
-		return db.User{}, err, 500
+	if errors.Is(err, pgx.ErrNoRows) {
+		accountGone(c)
+		return user, false
 	}
-	return user, nil, 200
+	if err != nil {
+		serverError(c, err)
+		return user, false
+	}
+	return user, true
+}
+
+// accountGone is for valid tokens whose user has been deleted.
+func accountGone(c *gin.Context) {
+	c.JSON(401, gin.H{"error": "this account no longer exists"})
 }
 
 func UserUpdateHelper(q *db.Queries, c *gin.Context, u db.User) (db.User, error) {
@@ -45,35 +80,39 @@ func UserUpdateHelper(q *db.Queries, c *gin.Context, u db.User) (db.User, error)
 }
 
 // POST HELPERS
-func ValidatePostUUID(c *gin.Context) (pgtype.UUID, error) {
-	var idString string = c.Param("id")
+
+// postId answers the request itself if it returns false.
+func postId(c *gin.Context) (pgtype.UUID, bool) {
 	var id pgtype.UUID
-	err := id.Scan(idString)
-	return id, err
+	if err := id.Scan(c.Param("id")); err != nil {
+		c.JSON(400, gin.H{"error": "invalid post id"})
+		return id, false
+	}
+	return id, true
 }
 
-func MakePostFromPath(q *db.Queries, c *gin.Context) (db.Post, error, int) { //also return httpStatus
-	id, err := ValidatePostUUID(c)
-	if err != nil {
-		return db.Post{}, err, 401
+// postError answers a failed post query. A post of someone else counts as not found.
+func postError(c *gin.Context, err error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.JSON(404, gin.H{"error": "post not found"})
+		return
+	}
+	serverError(c, err)
+}
+
+func getPost(q *db.Queries, c *gin.Context) (db.Post, bool) {
+	id, ok := postId(c)
+	if !ok {
+		return db.Post{}, false
 	}
 	post, err := q.GetPostById(c, id)
 	if err != nil {
-		return db.Post{}, err, 500
+		postError(c, err)
+		return post, false
 	}
-	return post, nil, 200
+	return post, true
 }
 
-func getPostUrl(q *db.Queries, c *gin.Context) (string, error) {
-
-	idStr := c.Param("id")
-	id := pgtype.UUID{}
-	id.Scan(idStr)
-
-	post, err := q.GetPostById(c, id)
-	if err != nil {
-		return "", err
-	}
-	return post.Url.String, nil
-
+func titleTooLong(title string) bool {
+	return utf8.RuneCountInString(title) > 255 // posts.title is VARCHAR(255)
 }

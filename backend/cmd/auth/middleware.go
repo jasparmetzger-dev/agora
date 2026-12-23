@@ -44,7 +44,12 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		c.Set("UserId", claims["userId"])
+		userId, ok := claims["userId"].(string)
+		if !ok {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token claims"})
+			return
+		}
+		c.Set("UserId", userId)
 
 		c.Next()
 	}

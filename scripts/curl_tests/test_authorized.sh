@@ -35,8 +35,9 @@ curl -s -X PATCH "$BASE_URL/profile/changepassword" \
 
 echo "=== POST /posts ==="
 POST_RESPONSE=$(curl -s -X POST "$BASE_URL/posts" \
-  -H "$AUTH" -H "Content-Type: application/json" \
-  -d '{"title": "Test Post", "content": "This is test post content"}')
+  -H "$AUTH" \
+  -F "title=Test Post" -F "content=This is test post content" \
+  -F "file=@$(dirname "$0")/../../testing_data/videos/test_video_3.mp4")
 echo "$POST_RESPONSE" | jq
 POST_ID=$(echo "$POST_RESPONSE" | jq -r '.post.ID')
 
